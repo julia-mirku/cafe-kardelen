@@ -3590,12 +3590,19 @@ a:focus-visible,button:focus-visible,[role=button]:focus-visible,[tabindex]:focu
     } catch(e){ var n = new Date(); return {d:n.getDay(), min:n.getHours()*60 + n.getMinutes()}; }
   })();
   var d = zh.d; // 0 = Sonntag
+/* 25., 26.12., 1. und 2.1.: Zeiten auf Anfrage; 24. und 31.12. gewohnte Zeiten */
+var JRZ=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Zurich'}));
+function JRA(k){var x=new Date(JRZ.getFullYear(),JRZ.getMonth(),JRZ.getDate()+k);return ['12.25','12.26','1.1','1.2'].indexOf((x.getMonth()+1)+'.'+x.getDate())>=0}
+function JRD(d){return JRA((d-JRZ.getDay()+7)%7)}
   var row = document.querySelector('.zeiten tr[data-day="' + d + '"]');
   if(!row) return;
   var th = row.querySelector('th'), td = row.querySelector('td');
   /* erst die Zeiten lesen, dann das handgeschriebene «heute» anhängen */
   var name = th.textContent, time = td.textContent;
+  window.JRD = JRD;
   row.classList.add('jetzt');
+  /* erst alle Zeiten lesen, dann die Tage «auf Anfrage» eintragen */
+  setTimeout(function(){ Array.prototype.forEach.call(document.querySelectorAll('.zeiten tr[data-day]'), function(r){ if(JRD(+r.getAttribute('data-day'))) r.querySelector('td').textContent = 'auf Anfrage'; }); }, 0);
   var tag = document.createElement('span');
   tag.className = 'hm';
   tag.textContent = 'heute';
@@ -3611,7 +3618,10 @@ a:focus-visible,button:focus-visible,[role=button]:focus-visible,[tabindex]:focu
   var t = span(row); if(!t) return;
   var min = zh.min;
   var dot = line.parentNode.querySelector('.dot');
-  if(min >= t.a && min < t.b){
+  if(JRA(0)){
+    line.innerHTML = 'Heute <strong>Zeiten auf Anfrage</strong>';
+    if(dot) dot.classList.add('is-closed');
+  } else if(min >= t.a && min < t.b){
     line.innerHTML = 'Jetzt geöffnet · heute bis <strong>' + t.to + ' Uhr</strong>';
     if(dot) dot.classList.add('is-open');
   } else if(min < t.a){
@@ -3619,7 +3629,8 @@ a:focus-visible,button:focus-visible,[role=button]:focus-visible,[tabindex]:focu
     if(dot) dot.classList.add('is-closed');
   } else {
     var n = span(document.querySelector('.zeiten tr[data-day="' + ((d + 1) % 7) + '"]'));
-    if(n){ line.innerHTML = 'Morgen ab <strong>' + n.from + ' Uhr</strong> geöffnet'; }
+    if(JRA(1)){ line.innerHTML = 'Morgen <strong>Zeiten auf Anfrage</strong>'; }
+    else if(n){ line.innerHTML = 'Morgen ab <strong>' + n.from + ' Uhr</strong> geöffnet'; }
     if(dot) dot.classList.add('is-closed');
   }
 })();
@@ -3771,7 +3782,7 @@ a:focus-visible,button:focus-visible,[role=button]:focus-visible,[tabindex]:focu
   var today = table.querySelector('tr.is-today, tr.jetzt');
   var cur = null, over = null;
   function dayName(r){ var th = r.querySelector('th'), t = th.querySelector('.tg'); return (t ? t.textContent : th.firstChild.textContent).trim(); }
-  function hrs(r){ return r.querySelector('td').textContent.replace(/\s+/g, '').trim(); }
+  function hrs(r){ var h = r.querySelector('td').textContent; return window.JRD && JRD(+r.getAttribute('data-day')) ? 'Zeiten auf Anfrage' : h.replace(/\s+/g, '').trim() + ' Uhr'; }
   function put(f, r){
     var x = 0, y = 0, el = table;
     while(el && el !== host){ x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; }
@@ -3785,7 +3796,7 @@ a:focus-visible,button:focus-visible,[role=button]:focus-visible,[tabindex]:focu
     if(cur) { cur.classList.remove('is-sel'); cur.setAttribute('aria-pressed', 'false'); }
     cur = r; r.classList.add('is-sel'); r.setAttribute('aria-pressed', 'true');
     var isT = (r === today);
-    out.innerHTML = (isT ? 'Heute, ' : '') + dayName(r) + ': <strong>' + hrs(r) + ' Uhr</strong>';
+    out.innerHTML = (isT ? 'Heute, ' : '') + dayName(r) + ': <strong>' + hrs(r) + '</strong>';
     host.classList.toggle('sel-today', isT);
     put(sel, r); sel.classList.add('on');
   }
@@ -3799,7 +3810,7 @@ a:focus-visible,button:focus-visible,[role=button]:focus-visible,[tabindex]:focu
   var canHover = window.matchMedia ? window.matchMedia('(hover:hover)').matches : true;
   Array.prototype.forEach.call(rows, function(r){
     r.tabIndex = 0; r.setAttribute('role', 'button'); r.setAttribute('aria-pressed', 'false');
-    r.setAttribute('aria-label', dayName(r) + ', ' + hrs(r) + ' Uhr');
+    r.setAttribute('aria-label', dayName(r) + ', ' + hrs(r));
     if(canHover){ r.addEventListener('mouseenter', function(){ hover(r); }); }
     r.addEventListener('click', function(){ if(ready()) choose(r); });
     r.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar'){ e.preventDefault(); if(ready()) choose(r); } });
